@@ -1,0 +1,255 @@
+{
+  "name": "phishing_triage_agent",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "phishing-triage",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        -64,
+        -192
+      ],
+      "id": "0b8cf827-244f-4577-911c-505aad0a322b",
+      "name": "Webhook",
+      "webhookId": "7419a300-5507-4274-b176-ab25611e0559"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nreturn items.map((item) => {\n  // Liest die Daten aus, egal ob sie unter 'body' (vom Webhook) oder direkt auf oberster Ebene ankommen\n  const data = item.json.body && typeof item.json.body === 'object' ? item.json.body : item.json;\n  const sender = String(data.sender || data['Absender / Header'] || '');\n  const body = String(data.body || data['E-Mail-Inhalt & Links'] || '');\n  const combined = `${sender}\\n${body}`;\n\n  // Extrahiert alle enthaltenen Links und prüft auf typische Phishing-Muster\n  const urls = [...new Set(combined.match(/https?:\\/\\/[^\\s\"'<>]+/gi) || [])];\n  const ipUrls = urls.filter((u) => /^https?:\\/\\/\\d{1,3}(\\.\\d{1,3}){3}/i.test(u));\n  const shorteners = urls.filter((u) =>\n    /\\/\\/(bit\\.ly|tinyurl\\.com|t\\.co|goo\\.gl|ow\\.ly|rb\\.gy|is\\.gd)/i.test(u)\n  );\n  const urgencyMatches =\n    combined.match(\n      /(dringend|sofort|gesperrt|konto.*verifizier|passwort.*ablauf|urgent|verify your account|suspended)/gi\n    ) || [];\n\n  return {\n    json: {\n      sender,\n      body,\n      extractedUrls: urls,\n      heuristics: {\n        urlCount: urls.length,\n        hasIpUrl: ipUrls.length > 0,\n        ipUrls,\n        hasShortener: shorteners.length > 0,\n        shorteners,\n        urgencyHits: [...new Set(urgencyMatches.map((m) => m.toLowerCase()))],\n      },\n    },\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        112,
+        -192
+      ],
+      "id": "47bc4be6-be70-43c6-a7c8-01fb5045c8d9",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analysiere diese eingehende E-Mail auf Phishing-Merkmale:\n\nAbsender / Header: {{ $json.sender }}\n\nE-Mail-Inhalt:\n{{ $json.body }}\n\nAutomatisch erkannte Indikatoren (Code-Check):\n{{ JSON.stringify($json.heuristics, null, 2) }}",
+        "options": {
+          "systemMessage": "Du bist ein präziser E-Mail-Security-Triage-Assistent für den Schweizer Kontext.\nAntworte auf Deutsch in Schweizer Rechtschreibung (verwende konsequent «ss» statt «ß»).\nBewerte die übergebene E-Mail sachlich und faktenbasiert anhand des Inhalts und der vorab erkannten Indikatoren. Erfinde keine technischen Details oder externen Scan-Ergebnisse, die nicht vorliegen.\n\nStrukturiere deine Antwort exakt in diesen drei Abschnitten:\n1. Risikostufe (Niedrig / Mittel / Hoch) mit kurzer Begründung\n2. Erkannte Indikatoren (Absender, Links/Domains, Sprache/Social Engineering, technische Hinweise)\n3. Empfohlene Massnahme (konkrete nächste Schritte für Empfänger bzw. IT/Security)"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        256,
+        -192
+      ],
+      "id": "74792f41-5b06-4be1-b3f8-7b5936bec3dc",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "mistral-nemo:12b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        256,
+        -32
+      ],
+      "id": "dabb6600-f1a8-4ba0-b856-5fd411198b10",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "wKYNAOB3CXWWVjE4",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "6cd13e57-d5b3-4cdc-83b8-5df0684eca52",
+              "leftValue": "={{ $json.output }}",
+              "rightValue": "Hoch",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "ignoreCase": true
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        528,
+        -192
+      ],
+      "id": "17b81e39-01a3-4bca-87cb-a77fde260c2a",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8ec92c44-1f42-445f-9da1-0c951d4a648d",
+              "name": "status",
+              "value": "BLOCKIERT",
+              "type": "string"
+            },
+            {
+              "id": "08488475-12bf-4d00-8a17-696aba45d1c5",
+              "name": "action",
+              "value": "E-Mail abgefangen und in Quarantäne verschoben",
+              "type": "string"
+            },
+            {
+              "id": "1f973048-7d1d-49f9-b089-9c66909f5a37",
+              "name": "=analysis",
+              "value": "={{ $json.output }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        704,
+        -256
+      ],
+      "id": "5a944b41-b2ce-41f8-b02f-cbafb95aec3d",
+      "name": "Phishing blockiert (Quarantäne)"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "14fd5fa8-48b1-4372-9f4b-f44942e4c218",
+              "name": "status",
+              "value": "FREIGEGEBEN",
+              "type": "string"
+            },
+            {
+              "id": "aa120202-814f-4959-ae24-d1f258fb52df",
+              "name": "action",
+              "value": "Keine kritischen Indikatoren – Zustellung erlaubt",
+              "type": "string"
+            },
+            {
+              "id": "a6e4b82b-d354-48db-9cf6-cfc097a3f63f",
+              "name": "=analysis",
+              "value": "={{ $json.output }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        704,
+        -64
+      ],
+      "id": "e9e83b5d-4b21-4a86-ba72-4e03865b0b14",
+      "name": "E-Mail freigegeben"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Phishing blockiert (Quarantäne)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "E-Mail freigegeben",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "dd1929f8-411a-4370-b6f3-ef5a0d791756",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "8df4dd5724b8077beac52762a1a29936d80a038e9efa258b32eaf9b69c45d962"
+  },
+  "nodeGroups": [],
+  "id": "RR7KMp2AlCSX3vkF",
+  "tags": []
+}
