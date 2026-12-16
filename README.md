@@ -1,14 +1,10 @@
 # 🛡️ Local AI Phishing Triage (n8n + Ollama)
 
-[Deutsch](#deutsch) | [English](#english)
-
----
-
-## Deutsch
+> 🇬🇧 [Read English version](README.md)
 
 Ein lokal betriebener End-to-End-Workflow zur automatisierten Vorprüfung und Klassifizierung verdächtiger E-Mails. Entwickelt als praxisnaher SOC- / First-Level-Support-Prototyp, bei dem sensible E-Mail-Daten die lokale Infrastruktur nicht verlassen.
 
-### 🎯 Projektziel & Architektur
+## 🎯 Projektziel & Architektur
 
 Im IT-Support und Security Operations Center (SOC) kostet die manuelle Triage verdächtiger E-Mails wertvolle Zeit. Gleichzeitig dürfen interne E-Mails aus Datenschutz- und Compliance-Gründen oft nicht an externe Cloud-KI-APIs gesendet werden.
 
@@ -21,16 +17,26 @@ Dieser Prototyp löst das Problem durch eine vollständig lokale Pipeline:
    * **Risikostufe `Hoch`:** Die E-Mail wird im Dashboard rot markiert (`BLOCKIERT`) und in den Pfad **«Phishing blockiert (Quarantäne)»** geleitet.
    * **Nicht `Hoch`:** Die E-Mail wird grün bestätigt (`FREIGEGEBEN`) und über **«E-Mail freigegeben»** durchgelassen.
 
-### 🛠️ Verwendeter Tech-Stack
+## 🛠️ Verwendeter Tech-Stack
 
 * **Workflow-Orchestrierung:** n8n (Self-Hosted)
 * **Lokale KI-Inferenz:** Ollama mit `mistral-nemo:12b`
 * **Frontend / Demo-UI:** HTML, CSS, JavaScript
 * **Vorfilterung:** JavaScript (Regex-basierte IOC-Extraktion)
 
-### 🚀 Lokales Setup & Nutzung
+## 🚀 Lokales Setup & Nutzung
 
-#### Voraussetzungen
+### Voraussetzungen
 * Installiertes [Ollama](https://ollama.com/) mit gezogenem Modell:
-  ```bash
-  ollama pull mistral-nemo:12b
+  `ollama pull mistral-nemo:12b`
+* Laufende [n8n](https://n8n.io/)-Instanz (z. B. lokal auf Port `5678`).
+
+### Installation
+1. Repository klonen oder herunterladen.
+2. In n8n einen neuen Workflow erstellen, oben rechts über das Menü (`...`) **Import from File** wählen und `phishing_triage_agent.json` importieren.
+3. Im **Ollama Chat Model**-Node deine lokale Ollama-Verbindung / Base-URL hinterlegen und das Modell `mistral-nemo:12b` prüfen.
+4. Den Workflow speichern und oben rechts über **Publish** aktivieren.
+5. Die Datei `phishing-demo.html` im Browser öffnen und einen der Testfälle ausführen.
+
+## 💡 Hintergrund
+Dieses Projekt entstand im Rahmen meines Wirtschaftsinformatik-Studiums (kv pro) sowie meiner vertieften Einarbeitung in Cyber Security, SOC-Prozesse und KI-gestützte Automatisierung.
